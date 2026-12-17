@@ -2,6 +2,7 @@ import json
 import logging
 import traceback
 import uuid
+import os
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from importlib.metadata import version
@@ -409,6 +410,22 @@ class CEDAMessageProcessor(MessageProcessor):
                 key=exc.error_event.data.payload.item_id,
                 value=exc.error_event.model_dump_json().encode("utf-8"),
             )
+        except Exception as error:
+            logging.error(
+                f'Unhandled exception - {error}')
+
+            match_item_bypass = (
+                os.environ.get('MATCH_ITEM_BYPASS') == event.data.payload.item_id
+            )
+            match_method_bypass = (
+                os.environ.get('MATCH_MATHOD_BYPASS') == event.data.payload.method
+            )
+
+            if match_item_bypass and match_method_bypass:
+                # Escape clause for this specific error
+                return
+            raise
+
 
     def post_to_slack(self, message: KafkaMessage, error: Exception) -> None:
         """Post kafka message and error to Slack
